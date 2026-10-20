@@ -29,6 +29,13 @@ from __future__ import annotations
 import json
 import logging
 import math
+# Imported at module load, never lazily inside _rats. The first
+# import of numpy in a worker thread deadlocked inside its C
+# extension on Python 3.14/Windows (py-spy: publish -> snapshot ->
+# _rats -> import numpy, thread waiting in module creation while
+# the event loop stayed responsive). Loading it here makes the
+# main thread the first importer, before any worker exists.
+import numpy as np
 import os
 import threading
 import time
@@ -158,8 +165,6 @@ def board_status(board: "LayoutBoard") -> tuple[dict[str, Any], list[list]]:
 def _rats(board: "LayoutBoard", net: str, parts: list[set[int]]) -> list[list]:
     """The shortest lines joining a net's copper groups: Prim's tree over
     its pads, where pads copper already joins cost nothing."""
-    import numpy as np
-
     idx = [i for g in parts for i in g]
     group = np.array([k for k, g in enumerate(parts) for _ in g])
     xy = np.array([(board.pads[i].x, board.pads[i].y) for i in idx], dtype=float)

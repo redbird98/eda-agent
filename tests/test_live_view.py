@@ -521,3 +521,25 @@ def test_the_probe_tells_the_live_dashboard_from_anything_else(tmp_path):
         for srv in servers:
             srv.shutdown()
         app.config["TAILER"].stop()
+
+
+def test_live_tools_load_the_live_module_at_import_time():
+    """The live module (and numpy) must load on the MAIN thread at startup.
+
+    design.live imports numpy at its top level. It used to be imported
+    lazily inside each tool, so a placement JOB THREAD could be the first
+    importer. On Python 3.14/Windows that first import deadlocked inside
+    numpy's C extension; py-spy showed the thread in module creation while
+    the event loop still answered app_ping, so the tool call never
+    returned. Importing eda_agent.tools.live alone must now pull both in.
+    """
+    import subprocess
+    import sys
+
+    code = (
+        "import sys\n"
+        "import eda_agent.tools.live\n"
+        "assert 'eda_agent.design.live' in sys.modules, 'design.live not loaded'\n"
+        "assert 'numpy' in sys.modules, 'numpy not loaded'\n"
+    )
+    subprocess.run([sys.executable, "-c", code], check=True, timeout=60)

@@ -25,6 +25,14 @@ import threading
 from pathlib import Path
 from typing import Any
 
+# Imported at module load, not inside the tool functions. design.live
+# imports numpy at its top level, and the first numpy import must happen
+# on the MAIN thread during tool registration: when a job thread was the
+# first importer, numpy's C extension deadlocked (py-spy: publish ->
+# snapshot -> _rats -> import numpy; thread in module creation, event
+# loop still answering app_ping).
+from ..design import live
+
 DASHBOARD_HOST = "127.0.0.1"
 DASHBOARD_PORT = 8766
 
@@ -142,7 +150,6 @@ def register_live_tools(mcp):
         """
         import asyncio
 
-        from ..design import live
 
         state, detail = await asyncio.to_thread(_ensure_dashboard)
         url = f"http://{DASHBOARD_HOST}:{DASHBOARD_PORT}/#layout"
@@ -185,7 +192,6 @@ def register_live_tools(mcp):
             The logged entry ``{"seq", "time", "ts", "section", "text"}``,
             or ``{"error": ...}`` when ``text`` is empty.
         """
-        from ..design import live
 
         if not str(text).strip():
             return {"error": "text is empty: say what you are about to do and why"}
@@ -219,7 +225,6 @@ def register_live_tools(mcp):
         """
         import asyncio
 
-        from ..design import live
         from ..layout.model import LayoutBoard
 
         if board_json_path:
